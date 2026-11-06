@@ -151,6 +151,8 @@ type ConnectionManager struct {
 	results            chan connectResult
 	calls              chan callResult
 	overflow           chan uint64
+	inbound            *inboundQueue // server pushes and barriers, in wire order
+	onOverflow         func()        // optional; called when the inbound backlog limit is hit
 	attemptCtx         context.Context
 	attemptCancel      context.CancelFunc
 	validateSchema     func(SchemaPayload) error
@@ -186,7 +188,7 @@ func NewConnectionManager(opts *options, primaryDBName string, dbNames []string,
 	ctx, cancel := context.WithCancel(context.Background())
 	cm := &ConnectionManager{opts: &copyOpts, primaryDBName: primaryDBName, dbNames: dbNames,
 		cmdCh: make(chan Command, 32), lifecycleCh: lifecycleCh, eventCh: eventCh, logger: opts.logger,
-		resyncVersion: &atomic.Uint64{}, ctx: ctx, cancel: cancel, done: make(chan struct{}), results: make(chan connectResult), calls: make(chan callResult), overflow: make(chan uint64, 1)}
+		resyncVersion: &atomic.Uint64{}, ctx: ctx, cancel: cancel, done: make(chan struct{}), results: make(chan connectResult), calls: make(chan callResult), overflow: make(chan uint64, 1), inbound: newInboundQueue(maxInboundBacklogBytes)}
 	if cm.logger == nil {
 		l := logr.Discard()
 		cm.logger = &l
@@ -273,6 +275,8 @@ func stopTimer(t **time.Timer) {
 }
 
 func (cm *ConnectionManager) Run() {
+	cm.workers.Add(1)
+	go func() { defer cm.workers.Done(); cm.pumpInbound() }()
 	defer func() {
 		cm.cancel()
 		cm.disconnect(false)
@@ -444,6 +448,8 @@ func (cm *ConnectionManager) startAttempt(parent context.Context) {
 		defer worker.cancel()
 		worker.generation.Store(gen)
 		worker.overflow = cm.overflow
+		worker.inbound = cm.inbound
+		worker.onOverflow = cm.onOverflow
 		worker.resyncVersion = cm.resyncVersion
 		worker.validateSchema = cm.validateSchema
 		schema, sid, err := worker.runConnectSequence(ctx)
@@ -699,6 +705,117 @@ func (cm *ConnectionManager) startCall(cmd Command, probe bool) {
 	}()
 }
 
+// maxInboundBacklogBytes bounds the memory held by server pushes waiting for the
+// client's event loop. It is a safety valve, not a flow-control mechanism: the
+// RPC reader must never wait for the event loop, which itself waits for RPC
+// replies during monitor restoration. Reaching it forces a full resynchronization.
+const maxInboundBacklogBytes = 64 << 20
+
+// inboundEventOverhead approximates the per-event cost beyond its raw arguments.
+const inboundEventOverhead = 64
+
+// inboundQueue is a FIFO that never blocks producers. Server pushes and
+// transaction barriers share it so a barrier is delivered after every update
+// that preceded the transaction reply.
+type inboundQueue struct {
+	mu    sync.Mutex
+	items []Event
+	bytes int
+	limit int
+	wake  chan struct{}
+}
+
+func newInboundQueue(limitBytes int) *inboundQueue {
+	return &inboundQueue{limit: limitBytes, wake: make(chan struct{}, 1)}
+}
+
+func inboundSize(ev Event) int {
+	n := inboundEventOverhead
+	if ev.Inbound != nil {
+		for _, a := range ev.Inbound.Args {
+			n += len(a)
+		}
+	}
+	return n
+}
+
+// push reports false, without enqueueing, when an update would exceed the byte
+// limit. A single update is always accepted by an empty queue, and barriers are
+// always accepted: they are few and callers wait for them.
+func (q *inboundQueue) push(ev Event) bool {
+	size := 0
+	if ev.Type == EventInboundRPC {
+		size = inboundSize(ev)
+	}
+	q.mu.Lock()
+	if size > 0 && len(q.items) > 0 && q.bytes+size > q.limit {
+		q.mu.Unlock()
+		return false
+	}
+	q.items = append(q.items, ev)
+	q.bytes += size
+	q.mu.Unlock()
+	select {
+	case q.wake <- struct{}{}:
+	default:
+	}
+	return true
+}
+
+// stats reports the queued event count and approximate bytes.
+func (q *inboundQueue) stats() (events, bytes int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return len(q.items), q.bytes
+}
+
+func (q *inboundQueue) len() int {
+	n, _ := q.stats()
+	return n
+}
+
+func (q *inboundQueue) pop() (Event, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.items) == 0 {
+		return Event{}, false
+	}
+	ev := q.items[0]
+	q.items[0] = Event{}
+	q.items = q.items[1:]
+	if ev.Type == EventInboundRPC {
+		q.bytes -= inboundSize(ev)
+	}
+	if len(q.items) == 0 {
+		q.items = nil // release the backing array after a burst
+	}
+	return ev, true
+}
+
+// pumpInbound forwards queued events to the consumer, discarding updates from
+// superseded generations without delivering them.
+func (cm *ConnectionManager) pumpInbound() {
+	for {
+		ev, ok := cm.inbound.pop()
+		if !ok {
+			select {
+			case <-cm.inbound.wake:
+				continue
+			case <-cm.ctx.Done():
+				return
+			}
+		}
+		if ev.Type == EventInboundRPC && ev.Generation != cm.generation.Load() {
+			continue
+		}
+		select {
+		case cm.eventCh <- ev:
+		case <-cm.ctx.Done():
+			return
+		}
+	}
+}
+
 // serialClientCodec also serializes replies to server-initiated requests with
 // ordinary outbound writes; rpc2's sending lock only covers the latter.
 type serialClientCodec struct {
@@ -724,11 +841,16 @@ func (cm *ConnectionManager) registerInboundHandlers() {
 		rpc.Handle(method, func(_ *rpc2.Client, args []json.RawMessage, reply *[]any) error {
 			*reply = []any{}
 			ev := Event{Type: EventInboundRPC, Generation: gen, Inbound: &InboundRPCPayload{Method: method, Args: args}}
-			select {
-			case cm.eventCh <- ev:
-			default:
-				// Stop this generation and invalidate its cursor so the next
-				// restoration requests a full snapshot instead of accepting lost updates.
+			if !cm.inbound.push(ev) {
+				// The consumer is so far behind that buffering more would risk the
+				// process. Stop this generation and invalidate its cursor so the
+				// next restoration requests a full snapshot instead of accepting
+				// lost updates.
+				cm.logger.Error(nil, "inbound update backlog limit exceeded; forcing full resynchronization",
+					"generation", gen, "limitBytes", maxInboundBacklogBytes)
+				if cm.onOverflow != nil {
+					cm.onOverflow()
+				}
 				cm.resyncVersion.Add(1)
 				select {
 				case cm.overflow <- gen:
