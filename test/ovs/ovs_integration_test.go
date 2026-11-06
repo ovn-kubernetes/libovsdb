@@ -70,8 +70,15 @@ func (suite *OVSIntegrationSuite) SetupSuite() {
 
 	suite.resource, err = suite.pool.RunWithOptions(options, hostConfig)
 	suite.Require().NoError(err)
-	suite.Require().NoError(suite.resource.Expire(90))
 	suite.endpoint = "tcp::56640"
+
+	// Resource.Expire starts StopContainer immediately with a grace period,
+	// leaving the container in a stopping state during the restart test. Use
+	// an actual delayed cleanup instead, cancelled after normal suite teardown.
+	expiry := time.AfterFunc(90*time.Second, func() {
+		_ = suite.pool.Purge(suite.resource)
+	})
+	suite.T().Cleanup(func() { expiry.Stop() })
 
 	// Let the container initialize its database before attempting a connection.
 	time.Sleep(5 * time.Second)
