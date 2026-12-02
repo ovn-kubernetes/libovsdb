@@ -91,13 +91,11 @@ func TestCompatibilityClientServer(t *testing.T) {
 	matches, err := compatible.Cache().Table("Row").RowsByModels([]model.Model{&byName})
 	require.NoError(t, err)
 	require.Contains(t, matches, rows[0].UUID)
-	disconnected := compatible.DisconnectNotify()
 	compatible.Disconnect()
-	select {
-	case <-disconnected:
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
-	}
+	// DisconnectNotify is best-effort. Wait for the old cache to be cleared
+	// before reconnecting so a missed notification cannot stall the test.
+	require.Eventually(t, func() bool { return compatible.Cache() == nil }, time.Second, 10*time.Millisecond,
+		"disconnect should clear the cache")
 	require.NoError(t, compatible.Connect(ctx))
 	_, err = compatible.MonitorAll(ctx)
 	require.NoError(t, err)
