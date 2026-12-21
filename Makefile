@@ -1,4 +1,4 @@
-OVS_VERSION ?= v4.0.0
+OVS_VERSION ?= v4.0.1
 
 TESTS ?=
 
