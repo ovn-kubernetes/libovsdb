@@ -21,10 +21,11 @@ func usage() {
 }
 
 var (
-	outDirP  = flag.String("o", ".", "Directory where the generated files shall be stored")
-	pkgNameP = flag.String("p", "ovsmodel", "Package name")
-	dryRun   = flag.Bool("d", false, "Dry run")
-	extended = flag.Bool("extended", false, "Generates additional code like deep-copy methods, etc.")
+	outDirP    = flag.String("o", ".", "Directory where the generated files shall be stored")
+	pkgNameP   = flag.String("p", "ovsmodel", "Package name")
+	dryRun     = flag.Bool("d", false, "Dry run")
+	extended   = flag.Bool("extended", false, "Generates additional code like deep-copy methods, etc.")
+	headerFile = flag.String("go-header-file", "", "File containing Go comment boilerplate to prepend to each generated file")
 )
 
 func main() {
@@ -67,6 +68,13 @@ func main() {
 	}
 
 	genOpts := []modelgen.Option{}
+	if *headerFile != "" {
+		header, err := os.ReadFile(*headerFile)
+		if err != nil {
+			log.Fatalf("read header file: %v", err)
+		}
+		genOpts = append(genOpts, modelgen.WithGoHeader(string(header)))
+	}
 	if *dryRun {
 		genOpts = append(genOpts, modelgen.WithDryRun())
 	}

@@ -6,6 +6,7 @@ import (
 	"go/format"
 	"log"
 	"os"
+	"strings"
 	"text/template"
 )
 
@@ -17,11 +18,16 @@ type Generator interface {
 
 type generator struct {
 	dryRun bool
+	header string
 }
 
 // Format returns a formatted byte slice by executing the template with the given args
 func (g *generator) Format(tmpl *template.Template, args any) ([]byte, error) {
 	buffer := bytes.Buffer{}
+	if header := strings.TrimRight(g.header, "\r\n"); header != "" {
+		buffer.WriteString(header)
+		buffer.WriteString("\n\n")
+	}
 	err := tmpl.Execute(&buffer, args)
 	if err != nil {
 		return nil, err
@@ -62,5 +68,6 @@ func NewGenerator(opts ...Option) (Generator, error) {
 	}
 	return &generator{
 		dryRun: options.dryRun,
+		header: options.header,
 	}, nil
 }
