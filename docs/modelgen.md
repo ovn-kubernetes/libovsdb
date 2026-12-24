@@ -16,10 +16,28 @@ go install github.com/ovn-kubernetes/libovsdb/cmd/modelgen
 modelgen [flags] OVS_SCHEMA
 
 Flags:
-  -d        Dry run (print output, don't write files)
-  -o string Directory where generated files are stored (default ".")
-  -p string Package name (default "ovsmodel")
+  -d                      Dry run (print output, don't write files)
+  --go-header-file string File containing Go comment boilerplate
+  -o string               Directory where generated files are stored (default ".")
+  -p string               Package name (default "ovsmodel")
 ```
+
+To add your project's copyright and license notices to every generated Go file,
+create a `boilerplate.go.txt` file containing Go comments:
+
+```go
+// SPDX-FileCopyrightText: Copyright The Example Project Contributors
+// SPDX-License-Identifier: Apache-2.0
+```
+
+Pass it to `modelgen`:
+
+```console
+modelgen --go-header-file boilerplate.go.txt -p mypackage -o . ovs-nb.ovsschema
+```
+
+The generated-code notice is preserved. When using `go generate`, the header
+path is relative to the directory containing the directive.
 
 ## Example
 
