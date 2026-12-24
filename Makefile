@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 OVS_VERSION ?= v4.0.1
 
 TESTS ?=

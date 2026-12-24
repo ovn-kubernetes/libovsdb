@@ -80,7 +80,8 @@ If your PR conflicts with other changes, you will be asked to rebase.
 
 Install [mise](https://mise.jdx.dev/getting-started.html), a polyglot tool version
 manager. mise reads `mise.toml` in the repository root and installs the exact
-versions of all development tools (Go, golangci-lint, benchstat) declared there.
+versions of the development tools (Go, golangci-lint, License Eye, and benchstat)
+declared there.
 
 ```console
 # Install mise (see https://mise.jdx.dev/getting-started.html for alternatives)
@@ -97,8 +98,8 @@ cd libovsdb
 mise install
 ```
 
-After `mise install`, the correct versions of `go`, `golangci-lint`, and
-`benchstat` are available in your shell (mise shims them automatically).
+After `mise install`, the pinned tools are available in your shell if mise is
+activated. You can also invoke them with `mise exec`.
 
 If you add or change tools, update `mise.toml` and commit it so everyone stays
 in sync. CI uses the same file via `jdx/mise-action`.
@@ -107,6 +108,14 @@ in sync. CI uses the same file via `jdx/mise-action`.
 
 ```console
 make build
+```
+
+### Checking SPDX License Headers
+
+Run the same header check used by CI from the repository root:
+
+```console
+mise exec -- license-eye header check
 ```
 
 ### Running Unit Tests

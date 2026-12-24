@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /*
 Package modelgen provides core functionality to implement Model code generators based on a schema.
 

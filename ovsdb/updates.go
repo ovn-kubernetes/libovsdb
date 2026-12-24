@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 package ovsdb
 
 // TableUpdates is an object that maps from a table name to a

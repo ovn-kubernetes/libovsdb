@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+# SPDX-License-Identifier: Apache-2.0
+
+header:
+  license:
+    spdx-id: Apache-2.0
+    copyright-owner: The libovsdb Contributors
+    content: |
+      SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+      SPDX-License-Identifier: Apache-2.0
+
+  paths:
+    - '**/*.go'
+    - '**/*.sh'
+    - '**/*.py'
+    - '**/Makefile'
+    - '**/Containerfile'
+
+  language:
+    Containerfile:
+      filenames:
+        - Containerfile
+      comment_style_id: Hashtag
+
+  comment: never

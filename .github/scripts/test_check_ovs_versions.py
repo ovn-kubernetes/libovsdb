@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Run with: python3 -m unittest discover -s .github/scripts -p 'test_*.py'."""
 import contextlib
 import io

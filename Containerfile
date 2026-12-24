@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Match ovn-kubernetes' Go builder and Fedora runtime image conventions.
 ARG BUILDER_IMAGE=quay.io/projectquay/golang:1.26@sha256:d5acf07940fb5e6e2d07542abd853cece623d95ffd364769ec825aab5471d3b8
 # Fedora manifest digests on Quay are not retained reliably; follow the release tag.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /*
 Package cache provides a cache of model.Model elements that can be used in an OVSDB client or server.
 
