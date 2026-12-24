@@ -63,7 +63,7 @@ reported to the community leaders responsible for enforcement at
 [conduct@cncf.io](mailto:conduct@cncf.io), or directly to the maintainers.
 See the [CNCF reporting instructions](https://github.com/cncf/foundation/blob/main/code-of-conduct.md#reporting)
 for other ways to reach the CNCF Code of Conduct Committee.
-Maintainers are identified in the [`MAINTAINERS`](./MAINTAINERS) file and their contact information is available on their GitHub profile pages.
+Maintainers are identified in the [`MAINTAINERS.md`](./MAINTAINERS.md) file and their contact information is available on their GitHub profile pages.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the
