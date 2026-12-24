@@ -2,6 +2,7 @@ package client
 
 import (
 	"sync"
+	"sync/atomic"
 
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -13,7 +14,12 @@ type metrics struct {
 	numTableUpdates *prometheus.CounterVec
 	numDisconnects  prometheus.Counter
 	numMonitors     prometheus.Gauge
-	registerOnce    sync.Once
+
+	inboundOverflows       prometheus.Counter
+	inboundBacklogMessages prometheus.GaugeFunc
+	inboundBacklogBytes    prometheus.GaugeFunc
+	inbound                atomic.Pointer[inboundQueue]
+	registerOnce           sync.Once
 }
 
 func (m *metrics) init(modelName string, namespace, subsystem string) {
@@ -66,6 +72,45 @@ func (m *metrics) init(modelName string, namespace, subsystem string) {
 			ConstLabels: constLabels,
 		},
 	)
+
+	m.inboundOverflows = prometheus.NewCounter(
+		prometheus.CounterOpts{
+			Namespace:   namespace,
+			Subsystem:   subsystem,
+			Name:        "inbound_overflows_total",
+			Help:        "Count of connections closed because the inbound update backlog reached its limit",
+			ConstLabels: constLabels,
+		},
+	)
+
+	m.inboundBacklogMessages = prometheus.NewGaugeFunc(
+		prometheus.GaugeOpts{
+			Namespace:   namespace,
+			Subsystem:   subsystem,
+			Name:        "inbound_backlog_messages",
+			Help:        "Number of server notifications waiting to be applied to the cache",
+			ConstLabels: constLabels,
+		},
+		func() float64 { events, _ := m.inboundStats(); return float64(events) },
+	)
+
+	m.inboundBacklogBytes = prometheus.NewGaugeFunc(
+		prometheus.GaugeOpts{
+			Namespace:   namespace,
+			Subsystem:   subsystem,
+			Name:        "inbound_backlog_bytes",
+			Help:        "Approximate bytes of server notifications waiting to be applied to the cache",
+			ConstLabels: constLabels,
+		},
+		func() float64 { _, bytes := m.inboundStats(); return float64(bytes) },
+	)
+}
+
+func (m *metrics) inboundStats() (events, bytes int) {
+	if q := m.inbound.Load(); q != nil {
+		return q.stats()
+	}
+	return 0, 0
 }
 
 func (m *metrics) register(r prometheus.Registerer) {
@@ -75,6 +120,9 @@ func (m *metrics) register(r prometheus.Registerer) {
 			m.numTableUpdates,
 			m.numDisconnects,
 			m.numMonitors,
+			m.inboundOverflows,
+			m.inboundBacklogMessages,
+			m.inboundBacklogBytes,
 		)
 	})
 }

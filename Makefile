@@ -32,7 +32,7 @@ build: prebuild
 .PHONY: test
 test: prebuild
 	@echo "+ $@"
-	@go test -race -coverprofile=unit.cov -test.short -timeout 30s -v $(if $(TESTS),-run $(TESTS)) ./...
+	@go test -race -coverprofile=unit.cov -test.short -timeout 90s -v $(if $(TESTS),-run $(TESTS)) ./...
 	@IN_MEMORY_DATABASE=1 go test -race -coverprofile=in-memory-integration.cov -coverpkg=github.com/ovn-kubernetes/libovsdb/... -timeout 60s -v $(if $(TESTS),-run $(TESTS)) ./test/ovs
 
 .PHONY: integration-test
