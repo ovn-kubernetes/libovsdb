@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /*
 Package client connects to, monitors and interacts with OVSDB servers (RFC7047).
 

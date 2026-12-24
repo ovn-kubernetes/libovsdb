@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 //go:build race || 386 || arm || mips || mipsle || wasm
 
 package json

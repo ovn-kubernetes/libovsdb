@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright The libovsdb Contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Fedora manifest digests on Quay are not retained reliably; follow the release tag.
 ARG FEDORA_IMAGE=quay.io/fedora/fedora:44
 FROM ${FEDORA_IMAGE} AS build
