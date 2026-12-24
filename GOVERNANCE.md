@@ -40,7 +40,7 @@ project:
 
 Maintainers are the people responsible for the day-to-day stewardship of the
 libovsdb subproject. The current Maintainers and project alumni are listed in
-[`MAINTAINERS`](./MAINTAINERS).
+[`MAINTAINERS.md`](./MAINTAINERS.md).
 
 Maintainer status reflects sustained responsibility for the project; it is not
 merely permission to merge changes. Maintainers are expected to collaborate,
@@ -83,7 +83,7 @@ An existing Maintainer may nominate a candidate after confirming that the
 candidate is willing to serve. The nomination should summarize the candidate's
 contributions and may be discussed privately when personal considerations are
 involved. Appointment requires a two-thirds vote of the current Maintainers.
-The result is recorded by updating [`MAINTAINERS`](./MAINTAINERS).
+The result is recorded by updating [`MAINTAINERS.md`](./MAINTAINERS.md).
 
 ### Removing a Maintainer
 
